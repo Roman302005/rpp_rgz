@@ -10,7 +10,7 @@ from app.errors import ActionNotAllowed, ConditionFailed
 if TYPE_CHECKING:
     from app.schemas import ActionRequest
 
-INCOME_PROOF_FROM = 500_000  # заявки на большую сумму одобряются только со справкой о доходах
+INCOME_PROOF_FROM = 600_000  # заявки на большую сумму одобряются только со справкой о доходах
 
 
 class Role(StrEnum):
