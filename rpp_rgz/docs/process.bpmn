@@ -1,0 +1,474 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="credit_definitions" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="collab">
+    <bpmn:participant id="client" name="Клиент"/>
+    <bpmn:participant id="bank" name="Банк" processRef="credit_process"/>
+    <bpmn:messageFlow id="msg_1" name="Данные заявки" sourceRef="client" targetRef="start"/>
+    <bpmn:messageFlow id="msg_2" name="Заявка или отмена" sourceRef="client" targetRef="get_app"/>
+    <bpmn:messageFlow id="msg_3" name="Запрос на доработку" sourceRef="back" targetRef="client"/>
+    <bpmn:messageFlow id="msg_4" name="Отказ" sourceRef="end_rej" targetRef="client"/>
+    <bpmn:messageFlow id="msg_5" name="Предложение" sourceRef="offer" targetRef="client"/>
+    <bpmn:messageFlow id="msg_6" name="Согласие или отказ" sourceRef="client" targetRef="get_ans"/>
+  </bpmn:collaboration>
+  <bpmn:process id="credit_process" name="Обработка кредитной заявки" isExecutable="false">
+    <bpmn:laneSet id="lanes">
+      <bpmn:lane id="lane_system" name="Система">
+        <bpmn:flowNodeRef>start</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>merge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>get_app</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>timer_app</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_exp1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_sent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_can1</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>split</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>back</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>offer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>get_ans</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>timer_ans</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_exp2</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_acc</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_can2</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="lane_expert" name="Кредитный эксперт">
+        <bpmn:flowNodeRef>scoring</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>join</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>decide</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>gw_dec</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_rej</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="lane_security" name="Служба безопасности">
+        <bpmn:flowNodeRef>security</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="lane_back" name="Бэк-офис">
+        <bpmn:flowNodeRef>issue</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>end_ok</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="start" name="Черновик заявки создан">
+      <bpmn:outgoing>flow_start_merge</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="start_def"/>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="merge" name="">
+      <bpmn:incoming>flow_start_merge</bpmn:incoming>
+      <bpmn:incoming>flow_back_merge</bpmn:incoming>
+      <bpmn:outgoing>flow_merge_get_app</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:receiveTask id="get_app" name="Получить заявку от клиента">
+      <bpmn:incoming>flow_merge_get_app</bpmn:incoming>
+      <bpmn:outgoing>flow_get_app_gw_sent</bpmn:outgoing>
+    </bpmn:receiveTask>
+    <bpmn:boundaryEvent id="timer_app" name="10 дней" attachedToRef="get_app">
+      <bpmn:outgoing>flow_timer_app_end_exp1</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="timer_app_def">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P10D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="end_exp1" name="Закрыта по сроку">
+      <bpmn:incoming>flow_timer_app_end_exp1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="gw_sent" name="Заявка отправлена?">
+      <bpmn:incoming>flow_get_app_gw_sent</bpmn:incoming>
+      <bpmn:outgoing>flow_gw_sent_split</bpmn:outgoing>
+      <bpmn:outgoing>flow_gw_sent_end_can1</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="end_can1" name="Отменена клиентом">
+      <bpmn:incoming>flow_gw_sent_end_can1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:parallelGateway id="split" name="">
+      <bpmn:incoming>flow_gw_sent_split</bpmn:incoming>
+      <bpmn:outgoing>flow_split_scoring</bpmn:outgoing>
+      <bpmn:outgoing>flow_split_security</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="scoring" name="Оценить платёжеспособность">
+      <bpmn:incoming>flow_split_scoring</bpmn:incoming>
+      <bpmn:outgoing>flow_scoring_join</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="security" name="Проверить клиента">
+      <bpmn:incoming>flow_split_security</bpmn:incoming>
+      <bpmn:outgoing>flow_security_join</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:parallelGateway id="join" name="">
+      <bpmn:incoming>flow_scoring_join</bpmn:incoming>
+      <bpmn:incoming>flow_security_join</bpmn:incoming>
+      <bpmn:outgoing>flow_join_decide</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="decide" name="Принять решение по заявке">
+      <bpmn:incoming>flow_join_decide</bpmn:incoming>
+      <bpmn:outgoing>flow_decide_gw_dec</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="gw_dec" name="Решение по заявке?">
+      <bpmn:incoming>flow_decide_gw_dec</bpmn:incoming>
+      <bpmn:outgoing>flow_gw_dec_back</bpmn:outgoing>
+      <bpmn:outgoing>flow_gw_dec_offer</bpmn:outgoing>
+      <bpmn:outgoing>flow_gw_dec_end_rej</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateThrowEvent id="back" name="Заявка возвращена на доработку">
+      <bpmn:incoming>flow_gw_dec_back</bpmn:incoming>
+      <bpmn:outgoing>flow_back_merge</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="back_def"/>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:intermediateThrowEvent id="offer" name="Предложение отправлено">
+      <bpmn:incoming>flow_gw_dec_offer</bpmn:incoming>
+      <bpmn:outgoing>flow_offer_get_ans</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="offer_def"/>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="end_rej" name="Отказано">
+      <bpmn:incoming>flow_gw_dec_end_rej</bpmn:incoming>
+      <bpmn:messageEventDefinition id="end_rej_def"/>
+    </bpmn:endEvent>
+    <bpmn:receiveTask id="get_ans" name="Получить ответ клиента">
+      <bpmn:incoming>flow_offer_get_ans</bpmn:incoming>
+      <bpmn:outgoing>flow_get_ans_gw_acc</bpmn:outgoing>
+    </bpmn:receiveTask>
+    <bpmn:boundaryEvent id="timer_ans" name="5 дней" attachedToRef="get_ans">
+      <bpmn:outgoing>flow_timer_ans_end_exp2</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="timer_ans_def">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P5D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="end_exp2" name="Закрыта по сроку">
+      <bpmn:incoming>flow_timer_ans_end_exp2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="gw_acc" name="Предложение принято?">
+      <bpmn:incoming>flow_get_ans_gw_acc</bpmn:incoming>
+      <bpmn:outgoing>flow_gw_acc_issue</bpmn:outgoing>
+      <bpmn:outgoing>flow_gw_acc_end_can2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="end_can2" name="Отменена клиентом">
+      <bpmn:incoming>flow_gw_acc_end_can2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="issue" name="Выдать кредит">
+      <bpmn:incoming>flow_gw_acc_issue</bpmn:incoming>
+      <bpmn:outgoing>flow_issue_end_ok</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="end_ok" name="Кредит выдан">
+      <bpmn:incoming>flow_issue_end_ok</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow_start_merge" name="" sourceRef="start" targetRef="merge"/>
+    <bpmn:sequenceFlow id="flow_merge_get_app" name="" sourceRef="merge" targetRef="get_app"/>
+    <bpmn:sequenceFlow id="flow_timer_app_end_exp1" name="" sourceRef="timer_app" targetRef="end_exp1"/>
+    <bpmn:sequenceFlow id="flow_get_app_gw_sent" name="" sourceRef="get_app" targetRef="gw_sent"/>
+    <bpmn:sequenceFlow id="flow_gw_sent_split" name="Да" sourceRef="gw_sent" targetRef="split"/>
+    <bpmn:sequenceFlow id="flow_gw_sent_end_can1" name="Нет, отменена" sourceRef="gw_sent" targetRef="end_can1"/>
+    <bpmn:sequenceFlow id="flow_split_scoring" name="" sourceRef="split" targetRef="scoring"/>
+    <bpmn:sequenceFlow id="flow_split_security" name="" sourceRef="split" targetRef="security"/>
+    <bpmn:sequenceFlow id="flow_scoring_join" name="" sourceRef="scoring" targetRef="join"/>
+    <bpmn:sequenceFlow id="flow_security_join" name="" sourceRef="security" targetRef="join"/>
+    <bpmn:sequenceFlow id="flow_join_decide" name="" sourceRef="join" targetRef="decide"/>
+    <bpmn:sequenceFlow id="flow_decide_gw_dec" name="" sourceRef="decide" targetRef="gw_dec"/>
+    <bpmn:sequenceFlow id="flow_gw_dec_back" name="Вернуть на доработку" sourceRef="gw_dec" targetRef="back"/>
+    <bpmn:sequenceFlow id="flow_back_merge" name="" sourceRef="back" targetRef="merge"/>
+    <bpmn:sequenceFlow id="flow_gw_dec_offer" name="Одобрить" sourceRef="gw_dec" targetRef="offer"/>
+    <bpmn:sequenceFlow id="flow_gw_dec_end_rej" name="Отказать" sourceRef="gw_dec" targetRef="end_rej"/>
+    <bpmn:sequenceFlow id="flow_offer_get_ans" name="" sourceRef="offer" targetRef="get_ans"/>
+    <bpmn:sequenceFlow id="flow_timer_ans_end_exp2" name="" sourceRef="timer_ans" targetRef="end_exp2"/>
+    <bpmn:sequenceFlow id="flow_get_ans_gw_acc" name="" sourceRef="get_ans" targetRef="gw_acc"/>
+    <bpmn:sequenceFlow id="flow_gw_acc_issue" name="Да" sourceRef="gw_acc" targetRef="issue"/>
+    <bpmn:sequenceFlow id="flow_gw_acc_end_can2" name="Нет" sourceRef="gw_acc" targetRef="end_can2"/>
+    <bpmn:sequenceFlow id="flow_issue_end_ok" name="" sourceRef="issue" targetRef="end_ok"/>
+    <bpmn:textAnnotation id="note">
+      <bpmn:text>Одобрить можно, если обе проверки пройдены, а для суммы больше 500 000 руб. есть справка о доходах</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="note_link" sourceRef="gw_dec" targetRef="note"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="collab">
+      <bpmndi:BPMNShape id="client_di" bpmnElement="client" isHorizontal="true">
+        <dc:Bounds x="120" y="40" width="1590" height="70"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="bank_di" bpmnElement="bank" isHorizontal="true">
+        <dc:Bounds x="90" y="170" width="1620" height="730"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lane_system_di" bpmnElement="lane_system" isHorizontal="true">
+        <dc:Bounds x="120" y="170" width="1590" height="290"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lane_expert_di" bpmnElement="lane_expert" isHorizontal="true">
+        <dc:Bounds x="120" y="460" width="1590" height="200"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lane_security_di" bpmnElement="lane_security" isHorizontal="true">
+        <dc:Bounds x="120" y="660" width="1590" height="120"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lane_back_di" bpmnElement="lane_back" isHorizontal="true">
+        <dc:Bounds x="120" y="780" width="1590" height="120"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="170" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="150" y="322" width="76" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="merge_di" bpmnElement="merge" isMarkerVisible="true">
+        <dc:Bounds x="240" y="275" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="get_app_di" bpmnElement="get_app">
+        <dc:Bounds x="310" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timer_app_di" bpmnElement="timer_app">
+        <dc:Bounds x="317" y="322" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="275" y="348" width="42" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_exp1_di" bpmnElement="end_exp1">
+        <dc:Bounds x="317" y="387" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="290" y="425" width="90" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_sent_di" bpmnElement="gw_sent" isMarkerVisible="true">
+        <dc:Bounds x="450" y="275" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="435" y="245" width="80" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_can1_di" bpmnElement="end_can1">
+        <dc:Bounds x="457" y="387" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="425" y="425" width="100" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="split_di" bpmnElement="split">
+        <dc:Bounds x="550" y="275" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="scoring_di" bpmnElement="scoring">
+        <dc:Bounds x="608" y="500" width="144" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="security_di" bpmnElement="security">
+        <dc:Bounds x="630" y="680" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="join_di" bpmnElement="join">
+        <dc:Bounds x="765" y="515" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decide_di" bpmnElement="decide">
+        <dc:Bounds x="840" y="500" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_dec_di" bpmnElement="gw_dec" isMarkerVisible="true">
+        <dc:Bounds x="1035" y="515" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="958" y="567" width="90" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="back_di" bpmnElement="back">
+        <dc:Bounds x="842" y="177" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="800" y="217" width="120" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="offer_di" bpmnElement="offer">
+        <dc:Bounds x="1132" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1154" y="250" width="90" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_rej_di" bpmnElement="end_rej">
+        <dc:Bounds x="1042" y="602" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="982" y="612" width="56" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="get_ans_di" bpmnElement="get_ans">
+        <dc:Bounds x="1260" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timer_ans_di" bpmnElement="timer_ans">
+        <dc:Bounds x="1267" y="322" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1227" y="348" width="40" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_exp2_di" bpmnElement="end_exp2">
+        <dc:Bounds x="1267" y="387" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1240" y="425" width="90" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gw_acc_di" bpmnElement="gw_acc" isMarkerVisible="true">
+        <dc:Bounds x="1400" y="275" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1383" y="245" width="84" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_can2_di" bpmnElement="end_can2">
+        <dc:Bounds x="1407" y="387" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1375" y="425" width="100" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="issue_di" bpmnElement="issue">
+        <dc:Bounds x="1480" y="800" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_ok_di" bpmnElement="end_ok">
+        <dc:Bounds x="1627" y="822" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1605" y="862" width="80" height="28"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="note_di" bpmnElement="note">
+        <dc:Bounds x="1240" y="510" width="230" height="60"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="note_link_di" bpmnElement="note_link">
+        <di:waypoint x="1076" y="549"/>
+        <di:waypoint x="1130" y="575"/>
+        <di:waypoint x="1240" y="545"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_start_merge_di" bpmnElement="flow_start_merge">
+        <di:waypoint x="206" y="300"/>
+        <di:waypoint x="240" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_merge_get_app_di" bpmnElement="flow_merge_get_app">
+        <di:waypoint x="290" y="300"/>
+        <di:waypoint x="310" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_timer_app_end_exp1_di" bpmnElement="flow_timer_app_end_exp1">
+        <di:waypoint x="335" y="358"/>
+        <di:waypoint x="335" y="387"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_get_app_gw_sent_di" bpmnElement="flow_get_app_gw_sent">
+        <di:waypoint x="410" y="300"/>
+        <di:waypoint x="450" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_gw_sent_split_di" bpmnElement="flow_gw_sent_split">
+        <di:waypoint x="500" y="300"/>
+        <di:waypoint x="550" y="300"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="512" y="281" width="20" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_gw_sent_end_can1_di" bpmnElement="flow_gw_sent_end_can1">
+        <di:waypoint x="475" y="325"/>
+        <di:waypoint x="475" y="387"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="480" y="345" width="80" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_split_scoring_di" bpmnElement="flow_split_scoring">
+        <di:waypoint x="575" y="325"/>
+        <di:waypoint x="575" y="540"/>
+        <di:waypoint x="608" y="540"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_split_security_di" bpmnElement="flow_split_security">
+        <di:waypoint x="575" y="325"/>
+        <di:waypoint x="575" y="720"/>
+        <di:waypoint x="630" y="720"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_scoring_join_di" bpmnElement="flow_scoring_join">
+        <di:waypoint x="752" y="540"/>
+        <di:waypoint x="765" y="540"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_security_join_di" bpmnElement="flow_security_join">
+        <di:waypoint x="730" y="720"/>
+        <di:waypoint x="790" y="720"/>
+        <di:waypoint x="790" y="565"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_join_decide_di" bpmnElement="flow_join_decide">
+        <di:waypoint x="815" y="540"/>
+        <di:waypoint x="840" y="540"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_decide_gw_dec_di" bpmnElement="flow_decide_gw_dec">
+        <di:waypoint x="940" y="540"/>
+        <di:waypoint x="1035" y="540"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_gw_dec_back_di" bpmnElement="flow_gw_dec_back">
+        <di:waypoint x="1060" y="515"/>
+        <di:waypoint x="1060" y="195"/>
+        <di:waypoint x="878" y="195"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="965" y="475" width="90" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_back_merge_di" bpmnElement="flow_back_merge">
+        <di:waypoint x="842" y="195"/>
+        <di:waypoint x="265" y="195"/>
+        <di:waypoint x="265" y="275"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_gw_dec_offer_di" bpmnElement="flow_gw_dec_offer">
+        <di:waypoint x="1085" y="540"/>
+        <di:waypoint x="1150" y="540"/>
+        <di:waypoint x="1150" y="318"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1156" y="470" width="60" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_gw_dec_end_rej_di" bpmnElement="flow_gw_dec_end_rej">
+        <di:waypoint x="1060" y="565"/>
+        <di:waypoint x="1060" y="602"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1064" y="577" width="48" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_offer_get_ans_di" bpmnElement="flow_offer_get_ans">
+        <di:waypoint x="1168" y="300"/>
+        <di:waypoint x="1260" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_timer_ans_end_exp2_di" bpmnElement="flow_timer_ans_end_exp2">
+        <di:waypoint x="1285" y="358"/>
+        <di:waypoint x="1285" y="387"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_get_ans_gw_acc_di" bpmnElement="flow_get_ans_gw_acc">
+        <di:waypoint x="1360" y="300"/>
+        <di:waypoint x="1400" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_gw_acc_issue_di" bpmnElement="flow_gw_acc_issue">
+        <di:waypoint x="1450" y="300"/>
+        <di:waypoint x="1530" y="300"/>
+        <di:waypoint x="1530" y="800"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1462" y="281" width="20" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_gw_acc_end_can2_di" bpmnElement="flow_gw_acc_end_can2">
+        <di:waypoint x="1425" y="325"/>
+        <di:waypoint x="1425" y="387"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1430" y="345" width="25" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_issue_end_ok_di" bpmnElement="flow_issue_end_ok">
+        <di:waypoint x="1580" y="840"/>
+        <di:waypoint x="1627" y="840"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="msg_1_di" bpmnElement="msg_1">
+        <di:waypoint x="188" y="110"/>
+        <di:waypoint x="188" y="282"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="195" y="125" width="85" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="msg_2_di" bpmnElement="msg_2">
+        <di:waypoint x="385" y="110"/>
+        <di:waypoint x="385" y="260"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="390" y="125" width="110" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="msg_3_di" bpmnElement="msg_3">
+        <di:waypoint x="860" y="177"/>
+        <di:waypoint x="860" y="110"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="865" y="125" width="120" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="msg_4_di" bpmnElement="msg_4">
+        <di:waypoint x="1078" y="620"/>
+        <di:waypoint x="1120" y="620"/>
+        <di:waypoint x="1120" y="110"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1082" y="125" width="34" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="msg_5_di" bpmnElement="msg_5">
+        <di:waypoint x="1150" y="282"/>
+        <di:waypoint x="1150" y="110"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1155" y="125" width="80" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="msg_6_di" bpmnElement="msg_6">
+        <di:waypoint x="1335" y="110"/>
+        <di:waypoint x="1335" y="260"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1340" y="125" width="110" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
